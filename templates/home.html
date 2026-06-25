@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lingua — AI Summarizer</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #0d0d0d;
+        --cream: #f7f3ec;
+        --warm: #f0e8d8;
+        --amber: #c8873a;
+        --amber-light: #e8a855;
+        --teal: #2a6e6e;
+        --teal-light: #3d9e9e;
+        --rust: #b84c2e;
+        --text-muted: #6b6560;
+        --card-bg: #fffdf9;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        font-family: "DM Sans", sans-serif;
+        background: var(--cream);
+        color: var(--ink);
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* ---- Noise texture overlay ---- */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      /* ---- NAV ---- */
+      nav {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1.1rem 3rem;
+        background: rgba(247, 243, 236, 0.82);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(200, 135, 58, 0.15);
+      }
+      .nav-logo {
+        font-family: "Playfair Display", serif;
+        font-size: 1.55rem;
+        font-weight: 700;
+        color: var(--ink);
+        letter-spacing: -0.5px;
+      }
+      .nav-logo span {
+        color: var(--amber);
+        font-style: italic;
+      }
+      .nav-links {
+        display: flex;
+        gap: 2rem;
+      }
+      .nav-links a {
+        text-decoration: none;
+        font-size: 0.88rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+        transition: color 0.2s;
+      }
+      .nav-links a:hover {
+        color: var(--amber);
+      }
+
+      /* ---- HERO ---- */
+      .hero {
+        position: relative;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 8rem 2rem 4rem;
+        overflow: hidden;
+      }
+
+      /* Decorative blobs */
+      .blob {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(70px);
+        opacity: 0.18;
+        pointer-events: none;
+      }
+      .blob-1 {
+        width: 500px;
+        height: 500px;
+        background: var(--amber);
+        top: -100px;
+        right: -150px;
+        animation: drift 14s ease-in-out infinite alternate;
+      }
+      .blob-2 {
+        width: 400px;
+        height: 400px;
+        background: var(--teal);
+        bottom: -80px;
+        left: -120px;
+        animation: drift 18s ease-in-out infinite alternate-reverse;
+      }
+      .blob-3 {
+        width: 260px;
+        height: 260px;
+        background: var(--rust);
+        top: 45%;
+        left: 40%;
+        animation: drift 10s ease-in-out infinite alternate;
+      }
+      @keyframes drift {
+        from {
+          transform: translate(0, 0) scale(1);
+        }
+        to {
+          transform: translate(30px, 20px) scale(1.08);
+        }
+      }
+
+      .hero-eyebrow {
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 500;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--amber);
+        background: rgba(200, 135, 58, 0.1);
+        border: 1px solid rgba(200, 135, 58, 0.3);
+        padding: 0.4rem 1.1rem;
+        border-radius: 100px;
+        margin-bottom: 1.8rem;
+        animation: fadeUp 0.7s ease both;
+      }
+
+      h1.hero-title {
+        font-family: "Playfair Display", serif;
+        font-size: clamp(2.8rem, 7vw, 5.5rem);
+        line-height: 1.08;
+        font-weight: 700;
+        max-width: 820px;
+        letter-spacing: -1.5px;
+        animation: fadeUp 0.8s 0.1s ease both;
+      }
+      h1.hero-title em {
+        font-style: italic;
+        color: var(--amber);
+      }
+
+      .hero-sub {
+        margin-top: 1.6rem;
+        font-size: 1.08rem;
+        color: var(--text-muted);
+        max-width: 520px;
+        line-height: 1.7;
+        font-weight: 300;
+        animation: fadeUp 0.8s 0.2s ease both;
+      }
+
+      .hero-cta {
+        display: flex;
+        gap: 1rem;
+        margin-top: 2.8rem;
+        flex-wrap: wrap;
+        justify-content: center;
+        animation: fadeUp 0.8s 0.3s ease both;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.85rem 2rem;
+        border-radius: 8px;
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.95rem;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+        transition: all 0.22s ease;
+      }
+      .btn-primary {
+        background: var(--ink);
+        color: var(--cream);
+        box-shadow: 0 4px 20px rgba(13, 13, 13, 0.18);
+      }
+      .btn-primary:hover {
+        background: var(--amber);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 28px rgba(200, 135, 58, 0.35);
+      }
+      .btn-secondary {
+        background: transparent;
+        color: var(--ink);
+        border: 1.5px solid rgba(13, 13, 13, 0.2);
+      }
+      .btn-secondary:hover {
+        border-color: var(--amber);
+        color: var(--amber);
+      }
+
+      /* ---- LANG BADGES ---- */
+      .lang-badges {
+        display: flex;
+        gap: 0.7rem;
+        margin-top: 3.5rem;
+        flex-wrap: wrap;
+        justify-content: center;
+        animation: fadeUp 0.8s 0.4s ease both;
+      }
+      .lang-badge {
+        padding: 0.45rem 1.1rem;
+        border-radius: 100px;
+        font-size: 0.82rem;
+        font-weight: 500;
+        border: 1.5px solid;
+      }
+      .lang-badge.en {
+        border-color: var(--teal);
+        color: var(--teal);
+        background: rgba(42, 110, 110, 0.07);
+      }
+      .lang-badge.hi {
+        border-color: var(--rust);
+        color: var(--rust);
+        background: rgba(184, 76, 46, 0.07);
+      }
+      .lang-badge.te {
+        border-color: var(--amber);
+        color: var(--amber);
+        background: rgba(200, 135, 58, 0.07);
+      }
+
+      /* ---- CARDS ---- */
+      .cards-section {
+        padding: 5rem 2rem 6rem;
+        max-width: 1080px;
+        margin: 0 auto;
+        position: relative;
+        z-index: 1;
+      }
+      .section-label {
+        text-align: center;
+        font-size: 0.78rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 0.8rem;
+      }
+      .section-title {
+        font-family: "Playfair Display", serif;
+        font-size: clamp(1.8rem, 4vw, 2.8rem);
+        text-align: center;
+        margin-bottom: 3rem;
+        letter-spacing: -0.5px;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 1.5rem;
+      }
+      .card {
+        background: var(--card-bg);
+        border: 1px solid rgba(200, 135, 58, 0.15);
+        border-radius: 16px;
+        padding: 2.2rem 2rem;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        color: inherit;
+      }
+      .card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--amber), var(--amber-light));
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.3s ease;
+      }
+      .card:hover {
+        transform: translateY(-6px);
+        box-shadow: 0 20px 50px rgba(13, 13, 13, 0.1);
+        border-color: rgba(200, 135, 58, 0.3);
+      }
+      .card:hover::before {
+        transform: scaleX(1);
+      }
+
+      .card-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin-bottom: 1.4rem;
+      }
+      .card-icon.amber {
+        background: rgba(200, 135, 58, 0.12);
+      }
+      .card-icon.teal {
+        background: rgba(42, 110, 110, 0.12);
+      }
+      .card-icon.rust {
+        background: rgba(184, 76, 46, 0.12);
+      }
+
+      .card h3 {
+        font-family: "Playfair Display", serif;
+        font-size: 1.22rem;
+        margin-bottom: 0.6rem;
+      }
+      .card p {
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        line-height: 1.65;
+      }
+      .card-arrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 1.4rem;
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--amber);
+      }
+
+      /* ---- STATS ---- */
+      .stats-strip {
+        background: var(--ink);
+        color: var(--cream);
+        padding: 3rem 2rem;
+        display: flex;
+        justify-content: center;
+        gap: 5rem;
+        flex-wrap: wrap;
+      }
+      .stat {
+        text-align: center;
+      }
+      .stat-num {
+        font-family: "Playfair Display", serif;
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: var(--amber);
+      }
+      .stat-label {
+        font-size: 0.85rem;
+        color: rgba(247, 243, 236, 0.6);
+        margin-top: 0.3rem;
+        letter-spacing: 0.05em;
+      }
+
+      /* ---- FOOTER ---- */
+      footer {
+        text-align: center;
+        padding: 2rem;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        border-top: 1px solid rgba(200, 135, 58, 0.12);
+      }
+
+      @keyframes fadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(24px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div class="nav-logo">Lin<span>gua</span></div>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/summarize">Summarize</a>
+        <a href="/docsummarize">Documents</a>
+        <a href="/translate">Translate</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+      <div class="blob blob-3"></div>
+
+      <div class="hero-eyebrow">✦ AI-Powered · Multilingual</div>
+      <h1 class="hero-title">
+        Understand anything,<br /><em>in any language</em>
+      </h1>
+      <p class="hero-sub">
+        Summarize long articles and documents instantly in English, Hindi, and
+        Telugu — powered by BART large language model.
+      </p>
+
+      <div class="hero-cta">
+        <a href="/summarize" class="btn btn-primary">
+          <span>✦</span> Summarize Text
+        </a>
+        <a href="/docsummarize" class="btn btn-secondary">
+          Upload Document →
+        </a>
+      </div>
+
+      <div class="lang-badges">
+        <span class="lang-badge en">🇬🇧 English</span>
+        <span class="lang-badge hi">🇮🇳 हिन्दी</span>
+        <span class="lang-badge te">🏵 తెలుగు</span>
+      </div>
+    </section>
+
+    <div class="stats-strip">
+      <div class="stat">
+        <div class="stat-num">3</div>
+        <div class="stat-label">Languages Supported</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">BART</div>
+        <div class="stat-label">Facebook AI Model</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">∞</div>
+        <div class="stat-label">Documents Processable</div>
+      </div>
+    </div>
+
+    <section class="cards-section">
+      <p class="section-label">What you can do</p>
+      <h2 class="section-title">Three powerful tools, one interface</h2>
+      <div class="cards">
+        <a href="/summarize" class="card">
+          <div class="card-icon amber">📝</div>
+          <h3>Text Summarizer</h3>
+          <p>
+            Paste any article, blog post, or paragraph. Get a crisp, accurate
+            summary in seconds — automatically detected language included.
+          </p>
+          <div class="card-arrow">Start summarizing <span>→</span></div>
+        </a>
+        <a href="/docsummarize" class="card">
+          <div class="card-icon teal">📄</div>
+          <h3>Document Summarizer</h3>
+          <p>
+            Upload a .txt file of any length. Our chunking pipeline handles
+            large documents that exceed typical AI context windows.
+          </p>
+          <div class="card-arrow">Upload a file <span>→</span></div>
+        </a>
+        <a href="/translate" class="card">
+          <div class="card-icon rust">🌐</div>
+          <h3>Translator</h3>
+          <p>
+            Instantly translate between English, Hindi, and Telugu. Auto-detects
+            your source language so you never have to specify it.
+          </p>
+          <div class="card-arrow">Translate now <span>→</span></div>
+        </a>
+      </div>
+    </section>
+
+    <footer>
+      Built with Flask · HuggingFace BART · deep-translator · &copy; 2025 Lingua
+    </footer>
+  </body>
+</html>

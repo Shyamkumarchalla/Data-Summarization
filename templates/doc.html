@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lingua — Document Summarizer</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #0d0d0d;
+        --cream: #f7f3ec;
+        --amber: #c8873a;
+        --amber-light: #e8a855;
+        --teal: #2a6e6e;
+        --rust: #b84c2e;
+        --text-muted: #6b6560;
+        --card-bg: #fffdf9;
+        --border: rgba(200, 135, 58, 0.18);
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: "DM Sans", sans-serif;
+        background: var(--cream);
+        color: var(--ink);
+        min-height: 100vh;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 3rem;
+        background: rgba(247, 243, 236, 0.88);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-logo {
+        font-family: "Playfair Display", serif;
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .nav-logo span {
+        color: var(--amber);
+        font-style: italic;
+      }
+      .nav-links {
+        display: flex;
+        gap: 2rem;
+      }
+      .nav-links a {
+        text-decoration: none;
+        font-size: 0.87rem;
+        font-weight: 500;
+        color: var(--text-muted);
+        transition: color 0.2s;
+      }
+      .nav-links a:hover,
+      .nav-links a.active {
+        color: var(--amber);
+      }
+
+      .page {
+        position: relative;
+        z-index: 1;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 3.5rem 2rem 5rem;
+      }
+
+      .page-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.78rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--teal);
+        margin-bottom: 0.8rem;
+      }
+      .page-eyebrow::before {
+        content: "";
+        display: block;
+        width: 24px;
+        height: 1.5px;
+        background: var(--teal);
+      }
+      h1.page-title {
+        font-family: "Playfair Display", serif;
+        font-size: clamp(1.9rem, 4vw, 3rem);
+        line-height: 1.12;
+        letter-spacing: -0.5px;
+        margin-bottom: 0.6rem;
+      }
+      h1.page-title em {
+        font-style: italic;
+        color: var(--teal);
+      }
+      .page-sub {
+        color: var(--text-muted);
+        font-size: 0.95rem;
+        line-height: 1.6;
+        margin-bottom: 2.5rem;
+      }
+
+      /* DROPZONE */
+      .dropzone {
+        border: 2px dashed rgba(200, 135, 58, 0.35);
+        border-radius: 16px;
+        background: var(--card-bg);
+        padding: 3.5rem 2rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.25s;
+        position: relative;
+        margin-bottom: 1.5rem;
+      }
+      .dropzone:hover,
+      .dropzone.drag-over {
+        border-color: var(--amber);
+        background: rgba(200, 135, 58, 0.04);
+        box-shadow: 0 0 0 4px rgba(200, 135, 58, 0.1);
+      }
+      .dropzone input[type="file"] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+      }
+      .drop-icon {
+        width: 64px;
+        height: 64px;
+        background: rgba(200, 135, 58, 0.1);
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.8rem;
+        margin: 0 auto 1.2rem;
+        transition: transform 0.2s;
+      }
+      .dropzone:hover .drop-icon {
+        transform: translateY(-4px);
+      }
+      .drop-title {
+        font-family: "Playfair Display", serif;
+        font-size: 1.2rem;
+        margin-bottom: 0.4rem;
+      }
+      .drop-sub {
+        font-size: 0.86rem;
+        color: var(--text-muted);
+      }
+      .drop-sub strong {
+        color: var(--amber);
+        font-weight: 500;
+      }
+      .file-selected {
+        display: none;
+        align-items: center;
+        gap: 0.7rem;
+        margin-top: 1rem;
+        justify-content: center;
+      }
+      .file-selected.show {
+        display: flex;
+      }
+      .file-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 1rem;
+        background: rgba(42, 110, 110, 0.1);
+        border: 1px solid rgba(42, 110, 110, 0.25);
+        border-radius: 100px;
+        font-size: 0.83rem;
+        color: var(--teal);
+      }
+
+      /* CONTROLS */
+      .controls-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.6rem 1.8rem;
+        display: flex;
+        align-items: center;
+        gap: 2rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+      }
+      .control-group {
+        flex: 1;
+        min-width: 200px;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .control-group label {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        letter-spacing: 0.04em;
+      }
+      .slider-row {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+      }
+      input[type="range"] {
+        flex: 1;
+        height: 4px;
+        -webkit-appearance: none;
+        background: linear-gradient(
+          90deg,
+          var(--teal) var(--val, 25%),
+          #ddd var(--val, 25%)
+        );
+        border-radius: 10px;
+        outline: none;
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--teal);
+        border: 3px solid var(--card-bg);
+        box-shadow: 0 2px 8px rgba(42, 110, 110, 0.4);
+      }
+      .slider-val {
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--ink);
+        min-width: 2.5ch;
+        text-align: right;
+      }
+
+      .btn-summarize {
+        padding: 0.9rem 2.2rem;
+        border-radius: 10px;
+        background: var(--teal);
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.95rem;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        transition: all 0.22s;
+        white-space: nowrap;
+      }
+      .btn-summarize:hover {
+        background: var(--amber);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(200, 135, 58, 0.35);
+      }
+
+      /* RESULT */
+      .result-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.8rem;
+        animation: fadeUp 0.4s ease both;
+      }
+      .result-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1.2rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .result-header-left {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+      }
+      .result-label {
+        font-size: 0.75rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+      .lang-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.3rem 0.8rem;
+        background: rgba(42, 110, 110, 0.1);
+        border: 1px solid rgba(42, 110, 110, 0.25);
+        border-radius: 100px;
+        font-size: 0.77rem;
+        color: var(--teal);
+      }
+      .copy-btn {
+        padding: 0.45rem 1rem;
+        border-radius: 8px;
+        background: transparent;
+        border: 1.5px solid var(--border);
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .copy-btn:hover {
+        border-color: var(--amber);
+        color: var(--amber);
+      }
+      .result-body {
+        font-size: 0.95rem;
+        line-height: 1.78;
+        color: var(--ink);
+      }
+
+      /* SOURCE INFO */
+      .source-info {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        margin-bottom: 1rem;
+      }
+
+      /* ALERT */
+      .alert {
+        padding: 0.9rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        margin-bottom: 1.5rem;
+      }
+      .alert-error {
+        background: rgba(184, 76, 46, 0.09);
+        border: 1px solid rgba(184, 76, 46, 0.3);
+        color: var(--rust);
+      }
+
+      /* HOW IT WORKS */
+      .how-it-works {
+        margin-top: 3rem;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+      }
+      @media (max-width: 600px) {
+        .how-it-works {
+          grid-template-columns: 1fr;
+        }
+      }
+      .step-card {
+        background: rgba(200, 135, 58, 0.05);
+        border: 1px solid rgba(200, 135, 58, 0.12);
+        border-radius: 12px;
+        padding: 1.2rem;
+      }
+      .step-num {
+        font-family: "Playfair Display", serif;
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: rgba(200, 135, 58, 0.3);
+        margin-bottom: 0.4rem;
+      }
+      .step-title {
+        font-size: 0.88rem;
+        font-weight: 500;
+        margin-bottom: 0.3rem;
+      }
+      .step-desc {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        line-height: 1.5;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .spinner {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2.5px solid rgba(255, 255, 255, 0.3);
+        border-top-color: white;
+        animation: spin 0.7s linear infinite;
+        display: none;
+      }
+      .btn-summarize.loading .spinner {
+        display: block;
+      }
+
+      @keyframes fadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="/" class="nav-logo">Lin<span>gua</span></a>
+      <div class="nav-links">
+        <a href="/summarize">Summarize</a>
+        <a href="/docsummarize" class="active">Documents</a>
+        <a href="/translate">Translate</a>
+      </div>
+    </nav>
+
+    <div class="page">
+      <div class="page-eyebrow">Document Summarizer</div>
+      <h1 class="page-title">
+        Upload any document,<br /><em>get instant clarity</em>
+      </h1>
+      <p class="page-sub">
+        Handles long .txt files with intelligent chunking. Supports English,
+        Hindi &amp; Telugu.
+      </p>
+
+      {% if error %}
+      <div class="alert alert-error">
+        <span>⚠</span>
+        <span>{{ error }}</span>
+      </div>
+      {% endif %}
+
+      <form
+        method="POST"
+        action="/docsummarize"
+        enctype="multipart/form-data"
+        id="docForm"
+      >
+        <div class="dropzone" id="dropzone">
+          <input
+            type="file"
+            name="file"
+            id="fileInput"
+            accept=".txt"
+            onchange="handleFile(this)"
+          />
+          <div class="drop-icon">📄</div>
+          <div class="drop-title">Drop your file here</div>
+          <div class="drop-sub">
+            or <strong>click to browse</strong> — .txt files only
+          </div>
+          <div class="file-selected" id="fileSelected">
+            <span class="file-chip">
+              <span>📎</span>
+              <span id="fileName">file.txt</span>
+            </span>
+            <span style="font-size: 0.82rem; color: var(--teal)"
+              >Ready to summarize ✓</span
+            >
+          </div>
+        </div>
+
+        <div class="controls-card">
+          <div class="control-group">
+            <label>Minimum summary length (words)</label>
+            <div class="slider-row">
+              <input
+                type="range"
+                name="minimumLength"
+                id="minLen"
+                min="10"
+                max="200"
+                value="50"
+                oninput="updateSlider(this)"
+              />
+              <span class="slider-val" id="lenVal">50</span>
+            </div>
+          </div>
+          <button type="submit" class="btn-summarize" id="submitBtn">
+            <div class="spinner"></div>
+            <span>✦ Summarize Document</span>
+          </button>
+        </div>
+      </form>
+
+      {% if result %}
+      <div class="result-card">
+        <div class="result-header">
+          <div class="result-header-left">
+            <span class="result-label">Summary</span>
+            {% if lang_name %}
+            <span class="lang-pill">🌐 {{ lang_name }}</span>
+            {% endif %}
+          </div>
+          <button class="copy-btn" onclick="copyResult()">⎘ Copy</button>
+        </div>
+        {% if given_text %}
+        <div class="source-info">
+          <span>📄</span>
+          <span>Source: <strong>{{ given_text }}</strong></span>
+        </div>
+        {% endif %}
+        <div class="result-body" id="resultBody">{{ result }}</div>
+      </div>
+      {% endif %}
+
+      <!-- HOW IT WORKS -->
+      <div class="how-it-works">
+        <div class="step-card">
+          <div class="step-num">01</div>
+          <div class="step-title">Upload</div>
+          <div class="step-desc">
+            Drop any plain .txt file — reports, articles, research notes, any
+            length.
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">02</div>
+          <div class="step-title">Smart Chunking</div>
+          <div class="step-desc">
+            Long documents are split into chunks, each summarized individually,
+            then merged.
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">03</div>
+          <div class="step-title">Translate Back</div>
+          <div class="step-desc">
+            If your document is in Hindi or Telugu, the final summary comes back
+            in that language.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function handleFile(input) {
+        const file = input.files[0];
+        if (file) {
+          document.getElementById("fileName").textContent = file.name;
+          document.getElementById("fileSelected").classList.add("show");
+          document.querySelector(".drop-title").textContent = "File selected";
+        }
+      }
+
+      // Drag and drop visual feedback
+      const dz = document.getElementById("dropzone");
+      dz.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dz.classList.add("drag-over");
+      });
+      dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
+      dz.addEventListener("drop", () => dz.classList.remove("drag-over"));
+
+      function updateSlider(el) {
+        document.getElementById("lenVal").textContent = el.value;
+        const pct =
+          (((el.value - el.min) / (el.max - el.min)) * 100).toFixed(1) + "%";
+        el.style.setProperty("--val", pct);
+      }
+      updateSlider(document.getElementById("minLen"));
+
+      document
+        .getElementById("docForm")
+        .addEventListener("submit", function () {
+          document.getElementById("submitBtn").classList.add("loading");
+        });
+
+      function copyResult() {
+        const text = document.getElementById("resultBody")?.textContent;
+        if (text) {
+          navigator.clipboard.writeText(text.trim());
+          const btn = document.querySelector(".copy-btn");
+          btn.textContent = "✓ Copied!";
+          setTimeout(() => (btn.textContent = "⎘ Copy"), 2000);
+        }
+      }
+    </script>
+  </body>
+</html>

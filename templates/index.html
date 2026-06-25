@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lingua — Text Summarizer</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #0d0d0d;
+        --cream: #f7f3ec;
+        --warm: #f0e8d8;
+        --amber: #c8873a;
+        --amber-light: #e8a855;
+        --teal: #2a6e6e;
+        --rust: #b84c2e;
+        --text-muted: #6b6560;
+        --card-bg: #fffdf9;
+        --border: rgba(200, 135, 58, 0.18);
+        --success: #2a7a4e;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        font-family: "DM Sans", sans-serif;
+        background: var(--cream);
+        color: var(--ink);
+        min-height: 100vh;
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      /* NAV */
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 3rem;
+        background: rgba(247, 243, 236, 0.88);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-logo {
+        font-family: "Playfair Display", serif;
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .nav-logo span {
+        color: var(--amber);
+        font-style: italic;
+      }
+      .nav-links {
+        display: flex;
+        gap: 2rem;
+      }
+      .nav-links a {
+        text-decoration: none;
+        font-size: 0.87rem;
+        font-weight: 500;
+        color: var(--text-muted);
+        transition: color 0.2s;
+        letter-spacing: 0.03em;
+      }
+      .nav-links a:hover,
+      .nav-links a.active {
+        color: var(--amber);
+      }
+
+      /* PAGE LAYOUT */
+      .page {
+        position: relative;
+        z-index: 1;
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 3.5rem 2rem 5rem;
+      }
+
+      .page-header {
+        margin-bottom: 2.5rem;
+      }
+      .page-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.78rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--amber);
+        margin-bottom: 0.8rem;
+      }
+      .page-eyebrow::before {
+        content: "";
+        display: block;
+        width: 24px;
+        height: 1.5px;
+        background: var(--amber);
+      }
+      h1.page-title {
+        font-family: "Playfair Display", serif;
+        font-size: clamp(1.9rem, 4vw, 3rem);
+        line-height: 1.12;
+        letter-spacing: -0.5px;
+      }
+      h1.page-title em {
+        font-style: italic;
+        color: var(--amber);
+      }
+      .page-sub {
+        margin-top: 0.7rem;
+        color: var(--text-muted);
+        font-size: 0.95rem;
+        line-height: 1.6;
+      }
+
+      /* MAIN GRID */
+      .summarize-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+      }
+      @media (max-width: 680px) {
+        .summarize-grid {
+          grid-template-columns: 1fr;
+        }
+        nav {
+          padding: 1rem 1.2rem;
+        }
+        .nav-links {
+          gap: 1rem;
+        }
+      }
+
+      /* PANELS */
+      .panel {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.8rem;
+        display: flex;
+        flex-direction: column;
+        transition: box-shadow 0.2s;
+      }
+      .panel:focus-within {
+        box-shadow: 0 0 0 2px rgba(200, 135, 58, 0.25);
+      }
+
+      .panel-label {
+        font-size: 0.75rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .panel-label .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+      }
+      .dot-amber {
+        background: var(--amber);
+      }
+      .dot-teal {
+        background: var(--teal);
+      }
+
+      textarea {
+        flex: 1;
+        min-height: 280px;
+        background: transparent;
+        border: none;
+        outline: none;
+        resize: vertical;
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.95rem;
+        line-height: 1.7;
+        color: var(--ink);
+      }
+      textarea::placeholder {
+        color: #b0a99f;
+      }
+
+      .char-count {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        text-align: right;
+        margin-top: 0.5rem;
+      }
+
+      /* RESULT AREA */
+      .result-text {
+        flex: 1;
+        min-height: 280px;
+        font-size: 0.95rem;
+        line-height: 1.75;
+        color: var(--ink);
+      }
+      .result-placeholder {
+        flex: 1;
+        min-height: 280px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.7rem;
+        color: #c0b8b0;
+      }
+      .result-placeholder svg {
+        opacity: 0.3;
+      }
+
+      /* LANG BADGE */
+      .lang-detected {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.85rem;
+        border-radius: 100px;
+        font-size: 0.78rem;
+        font-weight: 500;
+        background: rgba(42, 110, 110, 0.1);
+        color: var(--teal);
+        border: 1px solid rgba(42, 110, 110, 0.25);
+        margin-bottom: 0.8rem;
+        align-self: flex-start;
+      }
+
+      /* CONTROLS ROW */
+      .controls {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: flex-end;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+      }
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        flex: 1;
+        min-width: 180px;
+      }
+      .control-group label {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        letter-spacing: 0.04em;
+      }
+
+      .slider-row {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+      }
+      input[type="range"] {
+        flex: 1;
+        height: 4px;
+        -webkit-appearance: none;
+        background: linear-gradient(
+          90deg,
+          var(--amber) var(--val, 25%),
+          #ddd var(--val, 25%)
+        );
+        border-radius: 10px;
+        outline: none;
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--amber);
+        border: 3px solid var(--card-bg);
+        box-shadow: 0 2px 8px rgba(200, 135, 58, 0.4);
+      }
+      .slider-val {
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--ink);
+        min-width: 2.5ch;
+        text-align: right;
+      }
+
+      .btn-summarize {
+        padding: 0.9rem 2.2rem;
+        border-radius: 10px;
+        background: var(--ink);
+        color: var(--cream);
+        border: none;
+        cursor: pointer;
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.95rem;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        transition: all 0.22s;
+        white-space: nowrap;
+      }
+      .btn-summarize:hover {
+        background: var(--amber);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(200, 135, 58, 0.35);
+      }
+      .btn-summarize:active {
+        transform: translateY(0);
+      }
+
+      /* TRANSLATE ROW */
+      .translate-section {
+        grid-column: 1 / -1;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1.6rem 1.8rem;
+      }
+      .translate-label {
+        font-size: 0.78rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 1rem;
+      }
+      .translate-input {
+        width: 100%;
+        min-height: 100px;
+        background: rgba(247, 243, 236, 0.6);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.9rem 1rem;
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.93rem;
+        line-height: 1.65;
+        resize: vertical;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      .translate-input:focus {
+        border-color: var(--amber);
+      }
+      .translate-btns {
+        display: flex;
+        gap: 0.8rem;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+      }
+      .btn-lang {
+        padding: 0.6rem 1.4rem;
+        border-radius: 8px;
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.86rem;
+        font-weight: 500;
+        cursor: pointer;
+        border: 1.5px solid;
+        transition: all 0.2s;
+        background: transparent;
+      }
+      .btn-lang.en {
+        border-color: var(--teal);
+        color: var(--teal);
+      }
+      .btn-lang.en:hover {
+        background: var(--teal);
+        color: white;
+      }
+      .btn-lang.hi {
+        border-color: var(--rust);
+        color: var(--rust);
+      }
+      .btn-lang.hi:hover {
+        background: var(--rust);
+        color: white;
+      }
+      .btn-lang.te {
+        border-color: var(--amber);
+        color: var(--amber);
+      }
+      .btn-lang.te:hover {
+        background: var(--amber);
+        color: white;
+      }
+
+      /* ALERT */
+      .alert {
+        grid-column: 1 / -1;
+        padding: 0.9rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+      }
+      .alert-error {
+        background: rgba(184, 76, 46, 0.09);
+        border: 1px solid rgba(184, 76, 46, 0.3);
+        color: var(--rust);
+      }
+      .alert-info {
+        background: rgba(42, 110, 110, 0.08);
+        border: 1px solid rgba(42, 110, 110, 0.25);
+        color: var(--teal);
+      }
+
+      /* Spinner */
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .spinner {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2.5px solid rgba(247, 243, 236, 0.3);
+        border-top-color: var(--cream);
+        animation: spin 0.7s linear infinite;
+        display: none;
+      }
+      .btn-summarize.loading .spinner {
+        display: block;
+      }
+      .btn-summarize.loading .btn-text {
+        opacity: 0.7;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="/" class="nav-logo">Lin<span>gua</span></a>
+      <div class="nav-links">
+        <a href="/summarize" class="active">Summarize</a>
+        <a href="/docsummarize">Documents</a>
+        <a href="/translate">Translate</a>
+      </div>
+    </nav>
+
+    <div class="page">
+      <div class="page-header">
+        <div class="page-eyebrow">Text Summarizer</div>
+        <h1 class="page-title">
+          Distill any text into<br /><em>clear, concise insights</em>
+        </h1>
+        <p class="page-sub">
+          Supports English, Hindi &amp; Telugu. Auto-detects your language.
+        </p>
+      </div>
+
+      <form method="POST" action="/summarize" id="sumForm">
+        <div class="summarize-grid">
+          {% if error %}
+          <div class="alert alert-error">
+            <span>⚠</span>
+            <span>{{ error }}</span>
+          </div>
+          {% endif %} {% if info %}
+          <div class="alert alert-info">
+            <span>ℹ</span>
+            <span>{{ info }}</span>
+          </div>
+          {% endif %}
+
+          <!-- INPUT PANEL -->
+          <div class="panel">
+            <div class="panel-label">
+              <span class="dot dot-amber"></span>Your Text
+            </div>
+            <textarea
+              name="article"
+              id="inputArea"
+              placeholder="Paste your article, paragraph, or any text here…&#10;&#10;Supports English, हिन्दी, and తెలుగు"
+            >
+{{ given_text or '' }}</textarea
+            >
+            <div class="char-count">
+              <span id="charCount">0</span> characters
+            </div>
+          </div>
+
+          <!-- RESULT PANEL -->
+          <div class="panel">
+            <div class="panel-label">
+              <span class="dot dot-teal"></span>Summary {% if lang_name %}·
+              Detected: {{ lang_name }}{% endif %}
+            </div>
+
+            {% if result %} {% if lang_name %}
+            <span class="lang-detected">🌐 {{ lang_name }}</span>
+            {% endif %}
+            <div class="result-text">{{ result }}</div>
+            {% else %}
+            <div class="result-placeholder">
+              <svg
+                width="48"
+                height="48"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.5"
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                />
+              </svg>
+              <span style="font-size: 0.88rem"
+                >Your summary will appear here</span
+              >
+            </div>
+            {% endif %}
+          </div>
+
+          <!-- CONTROLS -->
+          <div class="controls">
+            <div class="control-group">
+              <label>Minimum summary length (words)</label>
+              <div class="slider-row">
+                <input
+                  type="range"
+                  name="minimumLength"
+                  id="minLen"
+                  min="10"
+                  max="200"
+                  value="{{ request.form.get('minimumLength', 50) }}"
+                  oninput="updateSlider(this)"
+                />
+                <span class="slider-val" id="lenVal">50</span>
+              </div>
+            </div>
+            <button type="submit" class="btn-summarize" id="submitBtn">
+              <div class="spinner"></div>
+              <span class="btn-text">✦ Summarize</span>
+            </button>
+          </div>
+
+          <!-- TRANSLATION SECTION -->
+          <div class="translate-section">
+            <div class="translate-label">✦ Quick Translate</div>
+            <textarea
+              name="article2"
+              class="translate-input"
+              placeholder="Type or paste text to translate…"
+            ></textarea>
+            <div class="translate-btns">
+              <button
+                type="submit"
+                form="translateForm"
+                name="button"
+                value="button1"
+                class="btn-lang te"
+              >
+                → తెలుగు
+              </button>
+              <button
+                type="submit"
+                form="translateForm"
+                name="button"
+                value="button2"
+                class="btn-lang en"
+              >
+                → English
+              </button>
+              <button
+                type="submit"
+                form="translateForm"
+                name="button"
+                value="button3"
+                class="btn-lang hi"
+              >
+                → हिन्दी
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Hidden translate form -->
+      <form
+        id="translateForm"
+        method="POST"
+        action="/translate"
+        style="display: none"
+      >
+        <input type="hidden" name="article2" id="hiddenTranslateText" />
+      </form>
+    </div>
+
+    <script>
+      // Char counter
+      const inp = document.getElementById("inputArea");
+      const cc = document.getElementById("charCount");
+      function updateCount() {
+        cc.textContent = inp.value.length.toLocaleString();
+      }
+      inp.addEventListener("input", updateCount);
+      updateCount();
+
+      // Slider
+      function updateSlider(el) {
+        document.getElementById("lenVal").textContent = el.value;
+        const pct =
+          (((el.value - el.min) / (el.max - el.min)) * 100).toFixed(1) + "%";
+        el.style.setProperty("--val", pct);
+      }
+      const sl = document.getElementById("minLen");
+      updateSlider(sl);
+
+      // Loading state
+      document
+        .getElementById("sumForm")
+        .addEventListener("submit", function () {
+          const btn = document.getElementById("submitBtn");
+          btn.classList.add("loading");
+        });
+
+      // Translate buttons: copy text from the translate textarea into the hidden form
+      document.querySelectorAll(".translate-btns button").forEach((btn) => {
+        btn.addEventListener("click", function (e) {
+          e.preventDefault();
+          const text = document.querySelector(".translate-input").value;
+          if (!text.trim()) return;
+          document.getElementById("hiddenTranslateText").value = text;
+          const val = this.value;
+          const form = document.getElementById("translateForm");
+          const inp2 = document.createElement("input");
+          inp2.type = "hidden";
+          inp2.name = "button";
+          inp2.value = val;
+          form.appendChild(inp2);
+          form.submit();
+        });
+      });
+    </script>
+  </body>
+</html>
